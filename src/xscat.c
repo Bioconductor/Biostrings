@@ -3,6 +3,8 @@
 #include "IRanges_interface.h"
 #include "S4Vectors_interface.h"
 
+#include <limits.h> /* for INT_MAX */
+
 #define Salloc(n,t) (t*)S_alloc(n, sizeof(t))  /* from old <S.h> */
 
 /*
@@ -16,6 +18,7 @@
 SEXP XString_xscat(SEXP args)
 {
 	int nargs, ans_length, tag_offset, j;
+	long long int total_length;
 	SEXP arg, ans_tag, ans;
 	const char *ans_classname;
 	Chars_holder arg_holder;
@@ -25,15 +28,25 @@ SEXP XString_xscat(SEXP args)
 		error("XString_xscat(): no input");
 
 	/* 1st pass: determine 'ans_classname' and 'ans_length' */
+	total_length = 0;
 	for (j = 0; j < nargs; j++) {
 		arg = VECTOR_ELT(args, j);
 		arg_holder = hold_XRaw(arg);
-		if (j == 0) {
+		if (j == 0)
 			ans_classname = get_classname(arg);
-			ans_length = arg_holder.length;
-		} else {
-			ans_length += arg_holder.length;
-		}
+		/* 'Chars_holder.length' is a 32-bit int, like the 'ans_length'
+		   and 'tag_offset' vars below, so the result of xscat() can't
+		   be longer than INT_MAX anyway, but accumulating in a wider
+		   type here lets us catch and report that clearly instead of
+		   silently overflowing 'ans_length' into a negative number,
+		   which NEW_RAW() below would otherwise reject with a
+		   confusing "negative length vectors are not allowed". */
+		total_length += (long long int) arg_holder.length;
+		if (total_length > INT_MAX)
+			error("combined length of input sequences (%lld) "
+			      "exceeds the maximum supported length (%d)",
+			      total_length, INT_MAX);
+		ans_length = (int) total_length;
 	}
 	PROTECT(ans_tag = NEW_RAW(ans_length));
 
