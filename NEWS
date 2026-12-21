@@ -1,3 +1,16 @@
+VERSION 2.83.1
+--------------
+
+BUG FIXES
+
+    o XString_xscat() (used by xscat() on XString objects) now reports a
+      clear "combined length of input sequences (...) exceeds the maximum
+      supported length (...)" error when the result would be longer than
+      what a 32-bit int can represent, instead of silently overflowing
+      into a negative length and failing later with a confusing
+      "negative length vectors are not allowed" error. See #126.
+
+
 VERSION 2.82.0
 --------------
 
